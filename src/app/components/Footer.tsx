@@ -15,6 +15,7 @@ const footerLinks = {
   Company: [
     { name: 'About', path: '/company#about' },
     { name: 'Press', path: '/company#press' },
+    { name: 'Brand Kit', path: 'https://drive.google.com/drive/folders/1393RmWnOweqnu-bMPyYGFyp80pPmauvy' },
   ],
   Support: [
     { name: 'Help Center', path: '/help' },
@@ -82,8 +83,9 @@ export function Footer() {
               <ul className="space-y-3">
                 {links.map((link) => (
                   <li key={link.name}>
-                    {/* Every footer destination is an internal route or a
-                        homepage anchor, so Link handles them all. */}
+                    {/* Footer destinations are internal routes, homepage
+                        anchors or full URLs (Brand Kit); Link handles all
+                        three, opening full URLs as normal links. */}
                     <Link
                       to={link.path}
                       className="text-white/60 hover:text-white transition-colors text-sm"
