@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { ComingSoonProvider } from './components/ComingSoonProvider';
-import { SiteButton } from './components/SiteButton';
+import { ChatWidget } from './components/ChatWidget';
 
 /**
  * Scrolls to `#section` targets after a client-side navigation.
@@ -45,7 +45,7 @@ export default function RootLayout() {
   return (
     <ComingSoonProvider>
       <Outlet />
-      <SiteButton />
+      <ChatWidget />
     </ComingSoonProvider>
   );
 }

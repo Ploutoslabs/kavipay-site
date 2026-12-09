@@ -1,28 +1,24 @@
 import { useEffect } from 'react';
+import { ChatWidget } from '../components/ChatWidget';
 import { SiteButton } from '../components/SiteButton';
 
 /**
  * Support page that the KaviPay apps embed: an iframe on web, a WebView on mobile.
  *
- * The CRM widget script gets full access to whatever document loads it, so the
- * apps never load it directly: they embed this page instead, which keeps the
- * widget on this origin and away from the app's session. The apps draw their
+ * Widget scripts get full access to whatever document loads them, so the apps
+ * never load them directly: they embed this page instead, which keeps the
+ * widgets on this origin and away from the app's session. The apps draw their
  * own entry points, so the widget's bubble is hidden here and the requested
  * channel opens as soon as it is ready:
  *
- *   /support-chat               live chat
- *   /support-chat?channel=form  the "leave your contact info" form
+ *   /support-chat               live chat (Chatwoot)
+ *   /support-chat?channel=form  the "leave your contact info" form (Bitrix)
  */
 
 export const SUPPORT_CHAT_CLOSE_MESSAGE = 'kavipay:support-chat:close';
 
 const FORM_WIDGET_ID = 'crmform';
 const POLL_MS = 250;
-
-interface LiveChatWidget {
-  open: () => void;
-  subscribe: (subscription: { type: string; callback: () => void }) => void;
-}
 
 interface SiteButtonWidgetManager {
   showById: (id: string) => void;
@@ -32,7 +28,6 @@ interface SiteButtonWidgetManager {
 declare global {
   interface Window {
     BX?: {
-      LiveChatWidget?: { SubscriptionType?: { widgetClose?: string } };
       SiteButton?: { wm?: SiteButtonWidgetManager };
     };
     ReactNativeWebView?: { postMessage: (message: string) => void };
@@ -47,19 +42,22 @@ function notifyClosed() {
   window.ReactNativeWebView?.postMessage(JSON.stringify(message));
 }
 
+/**
+ * Opens the Chatwoot window once the widget has loaded, and tells the app when
+ * the visitor closes it (Chatwoot fires `chatwoot:closed` on window, also for
+ * the close button inside the widget).
+ */
 function openLiveChat() {
-  const onWidgetReady = (event: Event) => {
-    const { widget } = (event as CustomEvent<{ widget: LiveChatWidget }>).detail;
-    const widgetClose = window.BX?.LiveChatWidget?.SubscriptionType?.widgetClose;
+  const open = () => window.$chatwoot?.toggle('open');
 
-    if (widgetClose) {
-      widget.subscribe({ type: widgetClose, callback: notifyClosed });
-    }
-    widget.open();
+  window.addEventListener('chatwoot:ready', open);
+  window.addEventListener('chatwoot:closed', notifyClosed);
+  if (window.$chatwoot?.hasLoaded) open();
+
+  return () => {
+    window.removeEventListener('chatwoot:ready', open);
+    window.removeEventListener('chatwoot:closed', notifyClosed);
   };
-
-  window.addEventListener('onBitrixLiveChat', onWidgetReady);
-  return () => window.removeEventListener('onBitrixLiveChat', onWidgetReady);
 }
 
 /**
@@ -86,6 +84,27 @@ function openContactForm() {
   return () => window.clearInterval(timer);
 }
 
+// The apps frame this page themselves, so the Chatwoot window fills it.
+// `body` outranks the widget's own rules, which are single-class.
+const CHAT_STYLES = `
+  body .woot-widget-holder {
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+`;
+
+// Only the Bitrix form shows here: hide its button and its live chat, which
+// restores an open conversation on load.
+const FORM_STYLES = `
+  .b24-widget-button-wrapper,
+  .bx-livechat-wrapper { display: none !important; }
+`;
+
 export default function SupportChat() {
   const isForm = new URLSearchParams(window.location.search).get('channel') === 'form';
 
@@ -95,22 +114,9 @@ export default function SupportChat() {
     <>
       <style>{`
         html, body { background: transparent !important; }
-        .b24-widget-button-wrapper { display: none !important; }
-        .bx-livechat-wrapper {
-          inset: 0 !important;
-          width: auto !important;
-          height: auto !important;
-          max-width: none !important;
-          max-height: none !important;
-          border-radius: 0 !important;
-          box-shadow: none !important;
-        }
-        ${
-          // An open conversation restores itself on load; keep it off the form.
-          isForm ? '.bx-livechat-wrapper { display: none !important; }' : ''
-        }
+        ${isForm ? FORM_STYLES : CHAT_STYLES}
       `}</style>
-      <SiteButton />
+      {isForm ? <SiteButton /> : <ChatWidget hideBubble />}
     </>
   );
 }
