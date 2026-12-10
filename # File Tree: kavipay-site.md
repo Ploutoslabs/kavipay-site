@@ -76,7 +76,6 @@
 │   │   │   ├── 📄 Navigation.tsx
 │   │   │   ├── 📄 PageHeader.tsx
 │   │   │   ├── 📄 Security.tsx
-│   │   │   ├── 📄 SiteButton.tsx
 │   │   │   ├── 📄 SparkleOverlay.tsx
 │   │   │   └── 📄 Stats.tsx
 │   │   ├── 📁 pages

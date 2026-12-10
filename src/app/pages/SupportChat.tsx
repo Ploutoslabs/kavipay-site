@@ -1,35 +1,25 @@
 import { useEffect } from 'react';
 import { ChatWidget } from '../components/ChatWidget';
-import { SiteButton } from '../components/SiteButton';
 
 /**
  * Support page that the KaviPay apps embed: an iframe on web, a WebView on mobile.
  *
  * Widget scripts get full access to whatever document loads them, so the apps
  * never load them directly: they embed this page instead, which keeps the
- * widgets on this origin and away from the app's session. The apps draw their
- * own entry points, so the widget's bubble is hidden here and the requested
- * channel opens as soon as it is ready:
+ * widget on this origin and away from the app's session. The apps draw their
+ * own entry points, so the widget's bubble is hidden here and the chat window
+ * opens as soon as it is ready.
  *
- *   /support-chat               live chat (Chatwoot)
- *   /support-chat?channel=form  the "leave your contact info" form (Bitrix)
+ * Both of the apps' entry points land here: `/support-chat` ("Chat with us")
+ * and `/support-chat?channel=form` ("Send us a message"). Both open Chatwoot,
+ * which also takes messages while no one is online, so the query is ignored;
+ * installed apps keep sending it.
  */
 
 export const SUPPORT_CHAT_CLOSE_MESSAGE = 'kavipay:support-chat:close';
 
-const FORM_WIDGET_ID = 'crmform';
-const POLL_MS = 250;
-
-interface SiteButtonWidgetManager {
-  showById: (id: string) => void;
-  showedWidget: { id: string } | null;
-}
-
 declare global {
   interface Window {
-    BX?: {
-      SiteButton?: { wm?: SiteButtonWidgetManager };
-    };
     ReactNativeWebView?: { postMessage: (message: string) => void };
   }
 }
@@ -60,30 +50,6 @@ function openLiveChat() {
   };
 }
 
-/**
- * The form widget has no close event of its own, so this watches the site
- * button's widget manager: the form is open while it is the shown widget, and
- * closed once nothing is.
- */
-function openContactForm() {
-  let formShown = false;
-
-  const timer = window.setInterval(() => {
-    const wm = window.BX?.SiteButton?.wm;
-    if (!wm) return;
-
-    if (!formShown) {
-      wm.showById(FORM_WIDGET_ID);
-      formShown = wm.showedWidget?.id === FORM_WIDGET_ID;
-    } else if (!wm.showedWidget) {
-      window.clearInterval(timer);
-      notifyClosed();
-    }
-  }, POLL_MS);
-
-  return () => window.clearInterval(timer);
-}
-
 // The apps frame this page themselves, so the Chatwoot window fills it.
 // `body` outranks the widget's own rules, which are single-class.
 const CHAT_STYLES = `
@@ -98,25 +64,16 @@ const CHAT_STYLES = `
   }
 `;
 
-// Only the Bitrix form shows here: hide its button and its live chat, which
-// restores an open conversation on load.
-const FORM_STYLES = `
-  .b24-widget-button-wrapper,
-  .bx-livechat-wrapper { display: none !important; }
-`;
-
 export default function SupportChat() {
-  const isForm = new URLSearchParams(window.location.search).get('channel') === 'form';
-
-  useEffect(() => (isForm ? openContactForm() : openLiveChat()), [isForm]);
+  useEffect(openLiveChat, []);
 
   return (
     <>
       <style>{`
         html, body { background: transparent !important; }
-        ${isForm ? FORM_STYLES : CHAT_STYLES}
+        ${CHAT_STYLES}
       `}</style>
-      {isForm ? <SiteButton /> : <ChatWidget hideBubble />}
+      <ChatWidget hideBubble />
     </>
   );
 }
